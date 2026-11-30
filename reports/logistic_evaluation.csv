@@ -1,0 +1,5 @@
+model,log_loss,brier,auc
+validation_without_rest,0.6352,0.2217,0.7133
+validation_with_rest,0.6362,0.2221,0.7113
+test_without_rest,0.6643,0.2364,0.6254
+test_with_rest,0.6648,0.2367,0.6206
