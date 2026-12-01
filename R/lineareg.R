@@ -450,14 +450,6 @@ for (i in seq_along(plots)) {
 }
 
 
-# Install project packages if needed
-install.packages(c(
-  "nflreadr", "dplyr", "tidyr", "readr",
-  "ggplot2", "geosphere", "tidygeocoder",
-  "lutz", "lubridate", "sandwich", "lmtest"
-))
-
-
 # 11. Offensive EPA regression table
 
 # Load packages for formatting regression tables
