@@ -1,165 +1,498 @@
-# NFL Rest Advantage and Team Performance
 
-**Virginia Tech | STAT 3274: Sports Analytics | Fall 2026**  
-**Project track:** Original Empirical Research (Track A)  
-**Team:** Pranav Harish, Nate Mertz, Momen Muneer
+# NFL Rest & Performance (2015–2025)
 
-## Research question
+**Virginia Tech | STAT 3274: Introduction to Sports Analytics | Fall 2026**
 
-**How does a team's rest advantage, relative to its opponent, relate to its on-field performance and probability of winning an NFL game?**
+**Project:** Original Empirical Research (Track A)
 
-We investigate two complementary outcomes:
+**Team:** Pranav Harish, Nathaniel (Nate) Mertz, Momen Muneer
 
-1. **Offensive efficiency:** Whether relative rest is associated with a change in offensive expected points added per play (EPA/play), assessed using multiple linear regression.
-2. **Game outcome:** Whether relative rest is associated with the home team's probability of winning, assessed using logistic regression.
+## Overview
 
-Both models use the same core predictor, **rest differential** (`home_rest - away_rest`), and will be compared with otherwise similar baseline models that omit rest. The goal is to examine associations and out-of-sample predictive value, **not** to claim that rest causes a change in performance.
+**Does having more rest than an opponent help explain NFL performance or predict game outcomes?**
 
-### Intended stakeholders
+We analyze NFL regular-season games from **2015 through 2025** using [nflverse](https://nflverse.nflverse.com/) data and R.
 
-NFL coaches and coaching staffs, team management, and league scheduling officials may find evidence about scheduling-related performance differences useful for planning and evaluating competitive balance.
+We measure rest differential as **home-team rest days minus away-team rest days** and examine three outcomes:
 
-## Data
+1. **Offensive efficiency:** Offensive expected points added per play (EPA/play).
+2. **Defensive efficiency:** Defensive EPA allowed per play.
+3. **Winning:** The probability that the home team wins.
 
-- **Source:** [nflverse](https://nflverse.nflverse.com/) data accessed through the [`nflreadr`](https://nflreadr.nflverse.com/) R package.
-- **Seasons:** 2015–2025, regular season only.
-- **Schedules:** Teams, game IDs, dates, scores, and home/away rest days.
-- **Play-by-play:** Offensive EPA for plays coded as `run` or `pass`; aggregated by game and offensive team.
-- **Observation unit:** One row per NFL game, expressed from the home team's perspective.
+Our linear and logistic regressions control for historical team strength and compare specifications with and without rest variables.
 
-The completed-game schedule source contains **2,895** games. The current shared modeling sample contains **2,711** games. **184** games were excluded: **175** were Week 1 games; the remaining **9** were in later weeks. There were **10 tied games** among the exclusions (including some Week 1 ties), so these counts must not be added together. Most Week 1 exclusions occur because a current-season pregame EPA baseline does not yet exist. The analyses use a common sample to facilitate comparisons.
+We study associations and predictive usefulness, not a causal effect of rest.
 
-The game-level offensive EPA file contains **5,790 team-game records** across **2,895 games**. The data pipeline standardizes historical team abbreviations when joining sources (e.g., Oakland/Las Vegas Raiders, San Diego/Los Angeles Chargers, and St. Louis/Los Angeles Rams).
+### Main Findings
 
-## Variables
+- **Equal rest is common:** 1,694 of the 2,711 games (62.5%) in the game-level modeling sample had no rest differential.
+- **Home win rates were similar:** Approximately 55–56% across all three relative-rest categories.
+- **Rest added little explanatory power:** Including rest increased R² by 0.13 percentage points for offense and 0.14 percentage points for defense.
+- **Rest was not a significant predictor of winning:** The logistic regression produced a rest-differential coefficient of 0.0188 (odds ratio = 1.019, p = 0.237).
+- **Out-of-sample predictions did not improve:** Including rest slightly worsened 2025 log loss, Brier score, and AUC.
 
-| Variable | Definition | Use |
+Overall, **pregame team strength was more informative than rest** in the models examined.
+
+## Data and Sample Sizes
+
+### Data Sources
+
+- NFL schedules and play-by-play data accessed through `nflreadr`.
+- Regular-season games from 2015–2025.
+- Offensive EPA calculated using qualifying run and pass plays.
+- Historical EPA calculated as a play-weighted cumulative average of previous games within the same season.
+- Historical team abbreviations reconciled between schedule and play-by-play datasets.
+
+### Modeling Samples
+
+| Analysis | Input File | Sample |
 | --- | --- | --- |
-| `rest_diff` | `home_rest - away_rest` in days | Main explanatory variable; positive values favor home team |
-| `home_win` | 1 if the home team wins, 0 if it loses | Logistic regression response; ties excluded |
-| `home_prior_epa`, `away_prior_epa` | Each team's play-weighted mean offensive EPA/play **before** the current game, calculated from earlier games in the same season | Pregame strength features |
-| `pregame_epa_diff` | `home_prior_epa - away_prior_epa` | Pregame strength differential |
-| `home_game_epa`, `away_game_epa` | Offensive EPA/play during the current game | Used only in response construction and descriptive analysis |
-| `game_epa_diff` | `home_game_epa - away_game_epa` | Observed game-level efficiency difference |
-| `epa_change_diff` | `game_epa_diff - pregame_epa_diff` | Multiple linear regression response |
+| Pipeline, EDA, logistic regression | `data/processed/model_ready_games.csv` | 2,711 games |
+| Offensive and defensive linear regression | `R/model_ready_games_improved.csv` | 2,361 games / 4,722 team-game observations |
+| Game EPA data for linear regression | `R/nfl_game_epa_2015_2025.csv` | 2,895 games / 5,790 team-game rows |
 
-**Leakage prevention:** The current game's EPA is never used to calculate its own pregame features. `home_game_epa`, `away_game_epa`, `game_epa_diff`, `epa_change_diff`, and game results must **not** be used as predictors of `home_win`. Any future modeling features must likewise be restricted to information available before kickoff.
+The original pipeline processed **2,895 games**, of which **2,711 were retained** in the game-level modeling dataset.
 
-## Repository structure
+The 184 excluded games consisted of:
+
+- 175 Week 1 games.
+- Nine additional games from Weeks 2–13.
+
+Ten tied games were among the excluded cases and are not an additional exclusion category.
+
+**Important:** The linear regression dataset contains 350 fewer games than the logistic regression dataset. This difference has not yet been fully reconciled and should be investigated before assuming the two models use identical samples.
+
+## Repository Structure
 
 ```text
-R/
-  01_schedules.R
-  02_pbp_epa.R
-  03_build_features.R
-  04_quality_checks.R
-  05_exploratory_analysis.R
-  06_pipeline_audit.R
-figures/
-data/
-  raw/           # Generated; excluded from Git
-  processed/     # Generated CSVs; excluded from Git
-reports/
-.gitignore
-README.md
-nfl-rest-performance-stat3274.Rproj
+nfl-rest-performance-stat3274/
+│
+├── R/
+│   ├── 01_schedules.R
+│   ├── 02_pbp_epa.R
+│   ├── 03_build_features.R
+│   ├── 04_quality_checks.R
+│   ├── 05_exploratory_analysis.R
+│   ├── 06_pipeline_audit.R
+│   ├── 07_logistic_regression.R
+│   ├── lineareg.R
+│   ├── model_ready_games_improved.csv
+│   └── nfl_game_epa_2015_2025.csv
+│
+├── figures/
+│   ├── rest_distribution.png
+│   ├── win_rate_by_rest.png
+│   ├── epa_change_by_rest.png
+│   └── rest_vs_epa_change.png
+│
+├── reports/
+│   ├── logistic_coefficients.csv
+│   └── logistic_evaluation.csv
+│
+├── .gitignore
+├── README.md
+└── nfl-rest-performance-stat3274.Rproj
 ```
 
-## Reproducing the data pipeline
+The following directories are generated when scripts run:
 
-1. Install [R](https://cran.r-project.org/) and [RStudio](https://posit.co/download/rstudio-desktop/).
-2. Clone this repository and open the `.Rproj` file in RStudio.
-3. Install dependencies once in the RStudio Console:
+- `data/raw/`
+- `data/processed/`
+- `results/`
 
-   ```r
-   install.packages(c("nflreadr", "dplyr", "readr", "ggplot2", "scales"))
-   ```
+The `data/` directories are excluded from Git tracking. The `results/` directory contains additional graphs generated by the linear regression script.
 
-4. Create the output directories if they do not already exist:
+## Setup and Installation
 
-   ```r
-   dir.create("data/raw", recursive = TRUE, showWarnings = FALSE)
-   dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
-   dir.create("figures", showWarnings = FALSE)
-   ```
+### Requirements
 
-5. Run the scripts **in order**, from the project root:
+- R
+- RStudio
+- Internet connection for downloading NFL data
 
-   ```r
-   source("R/01_schedules.R")
-   source("R/02_pbp_epa.R")
-   source("R/03_build_features.R")
-   source("R/04_quality_checks.R")
-   source("R/05_exploratory_analysis.R")
-   source("R/06_pipeline_audit.R")
-   ```
+### Install Packages
 
-**Note:** Scripts read files using paths relative to the project root. Downloading historical play-by-play data can take time and requires an internet connection. NFL data may be revised by its upstream maintainers, so regenerated results may differ if the source changes.
+Open the project in RStudio and run:
 
-### Generated outputs
+```r
+install.packages(c(
+  "nflreadr",
+  "dplyr",
+  "readr",
+  "tidyr",
+  "ggplot2",
+  "lmtest",
+  "sandwich",
+  "knitr",
+  "kableExtra"
+))
+```
 
-- `data/raw/nfl_schedules_clean.csv`: cleaned schedule-level data.
-- `data/raw/nfl_game_epa_2015_2025.csv`: game-by-offense EPA/play and offensive play counts.
-- `data/processed/model_ready_games.csv`: shared analysis-ready game table (**2,711 rows in the current run**).
-- `data/processed/rest_win_summary.csv` and `rest_epa_summary.csv`: grouped exploratory summaries.
-- `figures/rest_distribution.png`
-- `figures/win_rate_by_rest.png`
-- `figures/epa_change_by_rest.png`
-- `figures/rest_vs_epa_change.png`
+### Create Required Directories
 
-Generated CSV files are excluded from Git via `.gitignore`. Teammates can reproduce them by running the scripts above or receive the model-ready CSV separately through a team-approved file-sharing method.
+```r
+dir.create("data/raw", recursive = TRUE, showWarnings = FALSE)
+dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
+dir.create("figures", showWarnings = FALSE)
+dir.create("reports", showWarnings = FALSE)
+```
 
-## Preliminary exploratory findings
+All commands should be executed from the project root directory.
 
-The current analysis-ready sample includes **2,711 games**:
+## Running the Data Pipeline
 
-| Relative rest group | Games | Share of sample |
+Run the following scripts in order:
+
+```r
+source("R/01_schedules.R")
+source("R/02_pbp_epa.R")
+source("R/03_build_features.R")
+source("R/04_quality_checks.R")
+source("R/05_exploratory_analysis.R")
+source("R/06_pipeline_audit.R")
+```
+
+### Script Descriptions
+
+| Script | Purpose |
+| --- | --- |
+| `01_schedules.R` | Loads NFL schedules, calculates rest differentials, and generates game outcomes. |
+| `02_pbp_epa.R` | Processes play-by-play data and calculates team offensive EPA/play. |
+| `03_build_features.R` | Merges schedules and EPA, builds historical team-strength features, and generates modeling data. |
+| `04_quality_checks.R` | Checks missing values, duplicate records, and data consistency. |
+| `05_exploratory_analysis.R` | Produces exploratory visualizations and summary statistics. |
+| `06_pipeline_audit.R` | Audits excluded games and validates historical EPA availability. |
+
+### Expected Pipeline Outputs
+
+```text
+data/raw/nfl_schedules_clean.csv
+data/raw/nfl_game_epa_2015_2025.csv
+data/processed/model_ready_games.csv
+data/processed/rest_win_summary.csv
+data/processed/rest_epa_summary.csv
+```
+
+The pipeline also generates four exploratory graphs in the `figures/` directory.
+
+The documented run retained **2,711 model-ready games**.
+
+## Exploratory Data Analysis
+
+### Distribution of Rest Advantages
+
+| Rest Advantage | Games | Percentage |
 | --- | ---: | ---: |
 | Away team has more rest | 551 | 20.3% |
 | Equal rest | 1,694 | 62.5% |
 | Home team has more rest | 466 | 17.2% |
+| **Total** | **2,711** | **100%** |
 
-The home win rates appear similar across rest categories (approximately 55–56%). The descriptive EPA/play-change comparison and scatterplot show only a small upward trend with rest differential. These are **unadjusted descriptive patterns**; they are not evidence of a causal effect or proof that rest has no predictive value. Regression estimates and held-out evaluation results are still pending.
+Most NFL games occurred between teams with equal rest.
 
-## Planned statistical analysis
+### Home Win Probability
 
-- **Multiple linear regression:** Predict `epa_change_diff` using pregame information and compare a baseline specification against one adding `rest_diff`.
-- **Logistic regression:** Predict `home_win` using pregame information and compare a baseline specification against one adding `rest_diff`.
-- **Evaluation:** Prefer chronological train/validation/test splits (proposed: 2015–2023 / 2024 / 2025) rather than random game splits. Use RMSE and MAE for the linear models; log loss, ROC-AUC, and Brier score for logistic models.
-- **Interpretation:** Examine effect sizes, uncertainty, confounding, and whether adding rest materially improves out-of-sample prediction.
+Home win rates remained approximately 55–56% across all three rest categories.
 
-**Status:** Data collection, feature engineering, initial quality checks, and exploratory plots are completed. The regression models and final findings have not yet been completed or assigned to specific team members.
+This suggests that unadjusted rest advantages have a limited relationship with game outcomes.
 
-## Limitations and checks
+### Offensive EPA
 
-- Rest is not assigned randomly; opponent quality, travel, scheduling, and other factors may confound associations.
-- Most games feature equal rest, and large rest differentials are rare.
-- Play-by-play EPA/play is based here on the subset of plays classified as `run` or `pass`.
-- Current-season pregame EPA is unavailable for season openers, producing exclusions.
-- The pipeline has passed missingness, duplicate, consistency, exclusion-count, and selected pregame-EPA checks; these are not a substitute for a full independent code review.
-- Evaluation must avoid using game-level outcomes or postgame statistics as pregame predictors.
+The exploratory analysis found substantial variation in offensive EPA changes across games, with only a weak relationship between rest differential and offensive performance.
 
-## Prior research and further reading
+Average EPA changes across relative-rest categories were small, with overlapping uncertainty intervals.
 
-The project builds on existing work on NFL rest, bye weeks, and game outcomes. The literature review will compare prior findings with the 2015–2025 analysis and document any distinctions in outcome definitions, seasons, controls, and methodologies.
+### Exploratory Figures
 
-- [nflreadr documentation](https://nflreadr.nflverse.com/)
-- [nflverse documentation](https://nflverse.nflverse.com/)
-- [*Bye-bye, bye advantage* (2024)](https://doi.org/10.3389/frbhe.2024.1479832)
-- [*The Relationship Between Relative Rest and Team Performance* (2025)](https://doi.org/10.1519/JSC.0000000000005148)
-- [*Examining the Relationship Between Scheduling and NFL Game Outcomes* (2016)](https://doi.org/10.1177/1527002516672059)
+**Rest Distribution**
 
-## Team contributions
+![Rest Distribution](figures/rest_distribution.png)
 
-- **Pranav Harish:** Data acquisition, cleaning, feature engineering, validation, and initial exploratory analysis.
-- **Nate Mertz and Momen Muneer:** Modeling responsibilities to be assigned by the group.
-- **All members:** Literature review, interpretation, documentation, final presentation, and quality review.
+**Home Win Rate by Rest Advantage**
 
-## AI usage disclosure
+![Home Win Rate](figures/win_rate_by_rest.png)
 
-ChatGPT was used to assist with project planning, drafting and debugging R code, interpreting diagnostics, and preparing documentation. The team is responsible for executing and validating all code, checking sources, interpreting results independently, and disclosing any additional AI use in the final submission and presentation.
+**EPA Change by Rest Group**
 
-## Course milestones
+![EPA Change by Rest](figures/epa_change_by_rest.png)
 
-- **Draft submission:** November 20, 2026, 11:59 PM.
-- **Group 6 presentation:** December 14, 2026, 9:20–9:45 AM; target presentation duration 22–25 minutes.
+**Rest Differential vs. EPA Change**
+
+![Rest Differential vs EPA](figures/rest_vs_epa_change.png)
+
+## Linear Regression Analysis
+
+The project uses separate multiple linear regression models to investigate the relationship between rest and offensive or defensive efficiency.
+
+The analysis is implemented in:
+
+```text
+R/lineareg.R
+```
+
+### Run the Analysis
+
+```r
+source("R/lineareg.R")
+```
+
+This script uses the tracked datasets:
+
+```text
+R/model_ready_games_improved.csv
+R/nfl_game_epa_2015_2025.csv
+```
+
+The linear regression sample contains:
+
+- **2,361 NFL games**
+- **4,722 team-game observations**
+- **2015–2025 regular seasons**
+
+### Rest Categories
+
+- Short rest: 4 days or fewer.
+- Normal rest: 5–8 days.
+- Extended rest: 9 days or more.
+
+The models include rest category and relative rest advantage.
+
+Additional controls include:
+
+- Prior offensive or defensive team performance.
+- Opponent strength.
+- Home-field advantage.
+- Season effects.
+
+Standard errors are clustered at the game level to account for dependence between the home and away observations.
+
+### Offensive EPA Results
+
+| Predictor | Coefficient | Clustered p-value |
+| --- | ---: | ---: |
+| Short rest | +0.0061 | 0.6096 |
+| Extended rest | -0.0211 | 0.0433 |
+| Rest advantage | +0.0032 | 0.0144 |
+| Prior offensive strength | +0.5794 | <0.001 |
+| Opponent defensive strength | -0.3972 | <0.001 |
+
+**Offensive model R²:**
+
+| Model | R² |
+| --- | ---: |
+| Without rest | 0.1115 |
+| With rest | 0.1128 |
+| Improvement | +0.13 percentage points |
+
+Relative rest advantage was positively associated with offensive EPA, while extended rest had a small negative association.
+
+However, the incremental explanatory contribution of rest was very small compared with the strength-controlled model.
+
+### Defensive EPA Results
+
+| Predictor | Coefficient | Clustered p-value |
+| --- | ---: | ---: |
+| Short rest | +0.0060 | 0.6140 |
+| Extended rest | -0.0224 | 0.0317 |
+| Rest advantage | +0.0004 | 0.7280 |
+| Prior defensive strength | -0.3961 | <0.001 |
+| Opponent offensive strength | +0.5784 | <0.001 |
+
+**Defensive model R²:**
+
+| Model | R² |
+| --- | ---: |
+| Without rest | 0.1115 |
+| With rest | 0.1129 |
+| Improvement | +0.14 percentage points |
+
+Extended rest was associated with lower defensive EPA allowed.
+
+Relative rest advantage itself was not statistically significant in the defensive model.
+
+### Model Comparisons
+
+The conventional nested-model F-tests for adding rest variables produced:
+
+- Offensive model: p = 0.0816.
+- Defensive model: p = 0.0640.
+
+These tests did not show significant improvements at the 0.05 level for the complete set of added rest terms.
+
+### Out-of-Sample Evaluation
+
+The linear regression script also evaluates model performance using 2024 and 2025 data after training on 2015–2023.
+
+| Year | Model | Without Rest RMSE | With Rest RMSE |
+| --- | --- | ---: | ---: |
+| 2024 | Offense | 0.19742 | 0.19694 |
+| 2024 | Defense | 0.19742 | 0.19691 |
+| 2025 | Offense | 0.20578 | 0.20589 |
+| 2025 | Defense | 0.20578 | 0.20584 |
+
+Including rest slightly improved RMSE in 2024 but slightly worsened it in 2025.
+
+The script also generates six additional graphs in the `results/` directory.
+
+## Logistic Regression Analysis
+
+The logistic regression model examines whether rest differential predicts the probability of a home-team win.
+
+The analysis is implemented in:
+
+```text
+R/07_logistic_regression.R
+```
+
+### Run the Analysis
+
+After generating the game-level modeling dataset:
+
+```r
+source("R/07_logistic_regression.R")
+```
+
+The logistic regression uses:
+
+- Home-team win as the binary response.
+- Rest differential as the primary predictor.
+- Pregame EPA difference to control for team strength.
+- Season effects in the full-sample model.
+
+The dataset includes **2,711 games**.
+
+### Logistic Regression Results
+
+| Predictor | Coefficient | Odds Ratio | p-value |
+| --- | ---: | ---: | ---: |
+| Rest differential | +0.0188 | 1.019 | 0.237 |
+| Pregame EPA difference | +3.8957 | 49.19 | <0.001 |
+
+Rest differential was not statistically significant.
+
+Pregame EPA difference showed a substantially stronger relationship with home-team winning.
+
+### Model Fit
+
+| Model | McFadden Pseudo-R² |
+| --- | ---: |
+| Without rest | 4.69% |
+| With rest | 4.73% |
+
+Rest increased pseudo-R² by only **0.04 percentage points**.
+
+### Out-of-Sample Evaluation
+
+The chronological evaluation uses:
+
+- Training: 2015–2023.
+- Validation: 2024.
+- Testing: 2025.
+
+The held-out prediction models omit season factors so they can evaluate previously unseen years.
+
+**2025 Test Results**
+
+| Metric | Without Rest | With Rest |
+| --- | ---: | ---: |
+| Log loss | 0.6643 | 0.6648 |
+| Brier score | 0.2364 | 0.2367 |
+| ROC-AUC | 0.6254 | 0.6206 |
+
+Lower log loss and Brier score indicate better predictions, while higher ROC-AUC indicates better discrimination.
+
+All three metrics were slightly worse after including rest.
+
+### Generated Reports
+
+```text
+reports/logistic_coefficients.csv
+reports/logistic_evaluation.csv
+```
+
+## Overall Conclusions
+
+Our analysis provides limited evidence that relative rest advantages meaningfully improve NFL performance or game-outcome predictions after accounting for team strength.
+
+The main conclusions are:
+
+1. Some rest-related predictors show statistically significant associations with offensive or defensive EPA.
+2. Adding rest produces very small increases in explained variation.
+3. Relative rest advantage is not statistically significant in the home-win logistic regression.
+4. Adding rest does not improve held-out 2025 game-outcome predictions.
+5. Historical team strength is considerably more informative than rest in the models examined.
+
+These findings suggest that rest may have situational importance, but its overall incremental explanatory and predictive usefulness is limited.
+
+## Limitations and Future Research
+
+### Limitations
+
+- Observational data establishes associations rather than causation.
+- Most games in the sample have equal rest.
+- The linear and logistic models use different datasets and sample sizes.
+- The reason for the 350-game difference between modeling samples requires further investigation.
+- Offensive EPA/play is calculated from qualifying run and pass plays.
+- Historical EPA uses previous games from the same season, leaving Week 1 without a pregame baseline.
+- Game-clustered standard errors address within-game dependence, but complete residual and influence diagnostics have not been documented.
+- Results may not generalize to playoff games or other football leagues.
+
+### Future Research
+
+Potential extensions include:
+
+- Incorporating travel distances.
+- Accounting for injuries and player availability.
+- Investigating differences across teams and seasons.
+- Examining short-rest and post-bye-week situations separately.
+- Testing additional model specifications and diagnostic procedures.
+
+## References and Data Sources
+
+- [nflverse](https://nflverse.nflverse.com/)
+- [nflreadr](https://nflreadr.nflverse.com/)
+- [Bye-bye, bye advantage (2024)](https://doi.org/10.3389/frbhe.2024.1479832)
+- [The Relationship Between Relative Rest and Team Performance (2025)](https://doi.org/10.1519/JSC.0000000000005148)
+- [Examining the Relationship Between Scheduling and NFL Game Outcomes](https://doi.org/10.1177/1527002516672059)
+
+These references provide background research and documentation for the NFL data sources.
+
+## Team Contributions
+
+**Pranav Harish**
+- Data acquisition and cleaning.
+- Data pipeline development.
+- Historical EPA feature engineering.
+- Data validation and quality checks.
+- Exploratory data analysis.
+
+**Nathaniel (Nate) Mertz**
+- Multiple linear regression modeling.
+- Offensive and defensive regression analysis.
+- Model comparisons and related outputs.
+- Pipeline and presentation support.
+
+**Momen Muneer**
+- Logistic regression modeling.
+- Win-probability analysis.
+- Model evaluation.
+
+**All Team Members**
+- Interpretation of results.
+- Literature review.
+- Final presentation development.
+
+## AI Usage Disclosure
+
+Generative AI, including ChatGPT, was used to support:
+
+- R code development and debugging.
+- Interpretation and explanation of statistical outputs.
+- Project documentation.
+- Presentation wording, structure, and visual design.
+
+The team executed the analyses in R and remains responsible for reviewing code, verifying results, and evaluating the validity of its conclusions.
+
+## Repository
+
+**GitHub:** https://github.com/pharish2024S/nfl-rest-performance-stat3274
